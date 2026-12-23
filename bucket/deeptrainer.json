@@ -1,0 +1,48 @@
+{
+  "version": "0.8.1",
+  "description": "Desktop tools for inspecting neural networks and testing model predictions (Community Research Preview)",
+  "homepage": "https://github.com/bulyaki/DeepTrainer",
+  "license": "Apache-2.0",
+  "depends": [
+    "main/uv",
+    "main/rust"
+  ],
+  "architecture": {
+    "64bit": {
+      "url": "https://github.com/bulyaki/DeepTrainer/archive/refs/tags/v0.8.1.zip",
+      "hash": "bfd32bd40bb2cee5a6e74d200945f7e4974947ba81d0fa8fc6ddf3a6be057240"
+    }
+  },
+  "extract_dir": "DeepTrainer-0.8.1",
+  "pre_install": [
+    "$python = Join-Path $dir 'venv\\Scripts\\python.exe'",
+    "$build = Join-Path ([IO.Path]::GetTempPath()) ('deeptrainer-' + [Guid]::NewGuid().ToString('N'))",
+    "New-Item -ItemType Directory -Path $build -ErrorAction Stop | Out-Null",
+    "try {",
+    "    & uv venv --managed-python --python 3.12 \"$dir\\venv\"",
+    "    if ($LASTEXITCODE) { throw 'Could not create the Python 3.12 environment.' }",
+    "    & uv pip install --python $python --only-binary :all: -r \"$dir\\requirements.txt\"",
+    "    if ($LASTEXITCODE) { throw 'Could not install the DeepTrainer Python dependencies.' }",
+    "    & $python -I -B \"$dir\\scripts\\build_native.py\" $build",
+    "    if ($LASTEXITCODE) { throw 'Native build failed. Install the Visual Studio C++ Build Tools with the Windows SDK and check Cargo.' }",
+    "    $site = Join-Path $dir 'venv\\Lib\\site-packages'",
+    "    Copy-Item -LiteralPath \"$build\\python\\_deeptrainer_native.pyd\" -Destination $site -ErrorAction Stop",
+    "    Set-Content -LiteralPath \"$site\\deeptrainer.pth\" -Encoding Ascii -Value '..\\..\\..'",
+    "    & $python -I -B -c \"from deeptrainer.native import runtime; from deeptrainer.common import fixture; assert fixture('TINY')['ids'] == [1, 3, 7]; print(runtime())\"",
+    "    if ($LASTEXITCODE) { throw 'The DeepTrainer native import or offline model check failed.' }",
+    "} finally {",
+    "    Remove-Item -LiteralPath $build -Recurse -Force -ErrorAction SilentlyContinue",
+    "}",
+    "@'",
+    "@echo off",
+    "setlocal",
+    "if /i \"%~1\"==\"--version\" (",
+    "  \"%~dp0venv\\Scripts\\python.exe\" -I -B -c \"from deeptrainer.native import core; print('DeepTrainer', core.VERSION)\"",
+    "  exit /b",
+    ")",
+    "\"%~dp0venv\\Scripts\\python.exe\" -I -B -m deeptrainer %*",
+    "'@ | Set-Content -LiteralPath \"$dir\\deeptrainer.cmd\" -Encoding Ascii"
+  ],
+  "bin": "deeptrainer.cmd",
+  "notes": "Run deeptrainer to launch the desktop. Builds require the MSVC x64 C++ Build Tools and Windows SDK."
+}
